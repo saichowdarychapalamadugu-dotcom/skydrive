@@ -34,14 +34,23 @@ struct Keycap: View {
 struct ModeSegments: View {
     @Binding var mode: InputMode
     var driveAllowed: Bool
+    /// Called when Drive is tapped without consent yet: the caller grants
+    /// consent and selects Drive in one tap (with its own confirmation if
+    /// it wants one), instead of a dead greyed segment that silently
+    /// downgrades to Background.
+    var onRequestDrive: (() -> Void)?
     var body: some View {
         HStack(spacing: 2) {
             ForEach(InputMode.allCases, id: \.self) { m in
-                let disabled = m == .drive && !driveAllowed
-                Button { if !disabled { mode = m } } label: {
+                let needsConsent = m == .drive && !driveAllowed
+                Button {
+                    if needsConsent {
+                        if let onRequestDrive { onRequestDrive() }
+                    } else { mode = m }
+                } label: {
                     Text(m.title)
                         .font(.system(size: 12, weight: mode == m ? .semibold : .regular))
-                        .foregroundStyle(disabled ? P.ink3 : P.ink)
+                        .foregroundStyle(P.ink)
                         .frame(maxWidth: .infinity)
                         .frame(height: 24)
                         .background {
@@ -53,7 +62,7 @@ struct ModeSegments: View {
                         .contentShape(Rectangle())
                 }
                 .buttonStyle(.plain)
-                .help(disabled ? "Turn on Allow Drive mode in Settings first" : m.note)
+                .help(needsConsent ? "Drive uses your real mouse and keyboard. Tap to allow it." : m.note)
                 .accessibilityLabel(m.title)
                 .accessibilityAddTraits(mode == m ? .isSelected : [])
             }
